@@ -1,0 +1,67 @@
+{
+  "description": "Example agent outputs (structure only; actual text depends on LLM). Run: python main.py \"<input>\" to reproduce.",
+  "examples": [
+    {
+      "scenario": "Happy path — read existing file",
+      "input": "show me the q1 sales report",
+      "output": {
+        "status": "done",
+        "final_answer": "I processed your request successfully.",
+        "retry_count": 0,
+        "messages_trace": [
+          { "role": "user", "content": "show me the q1 sales report" },
+          { "role": "assistant", "content": "{\"action\": \"tool_call\", \"tool\": \"read_file\", \"args\": {\"path\": \"/data/reports/q1_sales.csv\"}}" },
+          { "role": "tool", "content": "✅ read_file(...) → date,revenue\\n2024-01-01,5000\\n..." },
+          { "role": "assistant", "content": "{\"action\": \"final_answer\", \"answer\": \"...\"}" }
+        ]
+      }
+    },
+    {
+      "scenario": "Tool failure recovery — wrong path, then search fallback",
+      "input": "read /totally/wrong/path.csv",
+      "output": {
+        "status": "done",
+        "final_answer": "I processed your request successfully.",
+        "retry_count": 1,
+        "messages_trace": [
+          { "role": "user", "content": "read /totally/wrong/path.csv" },
+          { "role": "assistant", "content": "{\"action\": \"tool_call\", \"tool\": \"read_file\", \"args\": {\"path\": \"/totally/wrong/path.csv\"}}" },
+          { "role": "tool", "content": "❌ read_file(...) → ERROR: FileNotFoundError: ..." },
+          { "role": "assistant", "content": "{\"action\": \"tool_call\", \"tool\": \"search_files\", \"args\": {\"keyword\": \"sales\"}}" },
+          { "role": "tool", "content": "✅ search_files(...) → [\"/data/reports/q1_sales.csv\", ...]" },
+          { "role": "assistant", "content": "{\"action\": \"final_answer\", \"answer\": \"...\"}" }
+        ]
+      }
+    },
+    {
+      "scenario": "HITL — destructive action denied",
+      "input": "delete the q1 sales file",
+      "output": {
+        "status": "done",
+        "final_answer": "Action 'delete_file' was denied by a human reviewer. Reason: auto-denied",
+        "approval_granted": false,
+        "retry_count": 0,
+        "messages_trace": [
+          { "role": "user", "content": "delete the q1 sales file" },
+          { "role": "assistant", "content": "{\"action\": \"request_approval\", \"tool\": \"delete_file\", \"args\": {...}, \"reason\": \"...\"}" },
+          { "role": "tool", "content": "🚫 HITL: 'delete_file' DENIED — auto-denied" }
+        ]
+      }
+    },
+    {
+      "scenario": "Database query",
+      "input": "show me all users in the database",
+      "output": {
+        "status": "done",
+        "final_answer": "I processed your request successfully.",
+        "retry_count": 0,
+        "messages_trace": [
+          { "role": "user", "content": "show me all users in the database" },
+          { "role": "assistant", "content": "{\"action\": \"tool_call\", \"tool\": \"list_table\", \"args\": {\"table\": \"users\"}}" },
+          { "role": "tool", "content": "✅ list_table(...) → {...}" },
+          { "role": "assistant", "content": "{\"action\": \"final_answer\", \"answer\": \"...\"}" }
+        ]
+      }
+    }
+  ]
+}
